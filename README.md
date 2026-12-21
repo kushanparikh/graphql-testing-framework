@@ -39,8 +39,8 @@ This project is a standalone GraphQL API testing framework built with TypeScript
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/kushanparikh/graphql-api-testing-suite.git
-cd graphql-api-testing-suite
+git clone https://github.com/kushanparikh/graphql-testing-framework.git
+cd graphql-testing-framework
 ```
 
 ### 2. Install dependencies
@@ -82,7 +82,7 @@ npm test
 ## 🏗️ Project Structure
 
 ```
-graphql-api-testing-suite/
+graphql-testing-framework/
 ├── tests/                          # Test specifications
 │   ├── queryOpsForCountries.test.ts    # Countries API query tests
 │   ├── queryOpsForSpaceX.test.ts       # SpaceX API query tests
@@ -286,6 +286,25 @@ This is **Project 2** of a 5-project SDET portfolio demonstrating modern test au
 **Open items (see TODO.md):**
 - Restore SpaceX positive tests when the upstream recovers
 - Test the `batchRequests` success path (no suite API supports batching)
+
+---
+
+## Design notes
+
+**What it is.** A Jest + TypeScript integration suite against four public GraphQL APIs (Countries, SpaceX, Rick and Morty, GitHub). It covers queries, mutations, schema introspection, auth, errors and response time.
+
+**Key choices**
+- **One thin client wrapper.** `GraphQLTestClient` sits over `graphql-request` with a method per kind of test: `request()` returns data, `rawRequest()` also checks HTTP 200 and a JSON content type, `requestExpectingError()` for negative cases, `measureQuery()` for timing. Errors are rewrapped with the endpoint, a query snippet and the variables, and timeouts are told apart from network failures, so a CI failure says what was sent.
+- **Schema tests through introspection.** `utils/schema-introspection.ts` reads `__schema` and `__type`, so tests check that types, fields and operations exist. That catches a breaking schema change a data query might never touch.
+- **The wrapper is tested offline**: an unreachable local port for network errors and a local server that never answers for timeouts.
+- **Secrets stay out of the repo.** GitHub auth tests read `GITHUB_TOKEN` (from `.env` locally, the Actions token in CI) and skip when it's missing.
+- **Outages are modelled, not hidden.** SpaceX's upstream is down, so those tests are tagged `[KNOWN OUTAGE]` and assert the failure. They will fail when it recovers, which is the cue to restore them.
+
+**CI.** GitHub Actions on Ubuntu, on push, PR, manual and a daily schedule. Jest runs one file at a time because parallel workers trip the Countries API's rate limit. Coverage, with an 80% threshold, runs on everything but the schedule. The HTML report, coverage and a Jest JSON for unified-test-reporting are uploaded.
+
+**Trade-offs.** Public APIs give real network behaviour but flaky upstreams. The 2 to 3 second latency checks are smoke checks, not benchmarks. ESM needs `--experimental-vm-modules`, so tests must run through `npm test`.
+
+**Next.** A local mock GraphQL server for the mutation and batching paths the public APIs can't serve, and a check that diffs the introspected schema against a stored snapshot.
 
 ---
 
